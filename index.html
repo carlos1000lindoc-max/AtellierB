@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Atellier B</title>
+  <script src="./admob-helper.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: #1b1518;
+      color: #fff6f9;
+      font-family: system-ui, -apple-system, sans-serif;
+      overflow: hidden;
+    }
+    .rotate-guard {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 999;
+      background: #1b1518;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      font-size: 16px;
+    }
+    @media (orientation: portrait) and (max-width: 900px) {
+      .rotate-guard { display: flex; }
+    }
+    .game-stage {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      width: 100vw;
+      height: 100vh;
+      padding: 12px 18px;
+      background: radial-gradient(circle at top, #382630, #1b1518 70%);
+    }
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 182, 213, 0.28);
+      border-radius: 12px;
+      padding: 8px 14px;
+      font-size: 13px;
+    }
+    .brand { font-weight: 800; letter-spacing: 0.5px; color: #ff9ec7; }
+    .center-area {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1.1fr 1.4fr 1fr;
+      gap: 14px;
+      align-items: center;
+      margin: 12px 0;
+    }
+    .panel {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 14px;
+      padding: 14px;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 10px;
+    }
+    .char-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+    .avatar-circle {
+      width: 92px;
+      height: 92px;
+      border-radius: 50%;
+      border: 3px solid #ff85b8;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 36px;
+      background: #f3c6a5;
+      color: #2b1922;
+      font-weight: 700;
+    }
+    input, button {
+      border-radius: 10px;
+      border: none;
+      padding: 9px 12px;
+      font-size: 13px;
+    }
+    input {
+      width: 100%;
+      background: #2b2026;
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+    button {
+      background: #ff5da2;
+      color: #fff;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    button.secondary {
+      background: rgba(255, 255, 255, 0.14);
+    }
+    .status-note {
+      font-size: 12px;
+      color: #ffd1e6;
+      min-height: 16px;
+    }
+  </style>
+</head>
+<body>
+  <div class="rotate-guard">
+    Gire o celular na horizontal para jogar <strong>Atellier B</strong>.
+  </div>
+
+  <div class="game-stage">
+    <div class="top-bar">
+      <span class="brand">ATELLIER B</span>
+      <span id="playerLabel">Jogadora: Convidada</span>
+      <span id="saldoLabel">Saldo: R$ 100</span>
+    </div>
+
+    <div class="center-area">
+      <div class="panel">
+        <strong>Perfil &amp; Salvar</strong>
+        <input id="nomeInput" type="text" maxlength="20" placeholder="Nome da personagem" />
+        <input id="senhaInput" type="password" maxlength="24" placeholder="Senha para salvar" />
+        <button id="salvarBtn" type="button">Salvar Perfil</button>
+        <div class="status-note" id="saveStatus"></div>
+      </div>
+
+      <div class="panel char-box">
+        <div class="avatar-circle" id="avatarCircle">B</div>
+        <div id="salonStatus">Salão pronto — toque em uma ação</div>
+        <button id="midGameBtn" type="button">Ação no Meio do Jogo (Banner 5s)</button>
+      </div>
+
+      <div class="panel">
+        <strong>Salão &amp; Visual</strong>
+        <button class="secondary" id="skinBtn" type="button">Definir Pele (Grátis / Fixo)</button>
+        <button class="secondary" id="hairBtn" type="button">Provar Cabelo (Mecha Rosa)</button>
+        <div class="status-note" id="adStatus">Banner inferior: aguarda evento (5s)</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SKINS = ["#f6cbb0", "#e2a882", "#b87550", "#6e422b"];
+    let skinIndex = 0;
+    let skinLocked = false;
+    let midActionCount = 0;
+
+    const nomeInput = document.getElementById("nomeInput");
+    const senhaInput = document.getElementById("senhaInput");
+    const saveStatus = document.getElementById("saveStatus");
+    const playerLabel = document.getElementById("playerLabel");
+    const avatarCircle = document.getElementById("avatarCircle");
+    const adStatus = document.getElementById("adStatus");
+
+    function lockLandscapeIfPossible() {
+      try {
+        if (screen.orientation && screen.orientation.lock) {
+          screen.orientation.lock("landscape").catch(() => {});
+        }
+      } catch (e) {}
+    }
+
+    function loadSavedProfile() {
+      try {
+        const raw = localStorage.getItem("atellierb_profile_v1");
+        if (!raw) return;
+        const data = JSON.parse(raw);
+        if (data.nome) {
+          nomeInput.value = data.nome;
+          playerLabel.textContent = "Jogadora: " + data.nome;
+          avatarCircle.textContent = data.nome.trim().charAt(0).toUpperCase() || "B";
+        }
+        if (data.senha) senhaInput.value = data.senha;
+        if (typeof data.skinIndex === "number" && SKINS[data.skinIndex]) {
+          skinIndex = data.skinIndex;
+          skinLocked = Boolean(data.skinLocked);
+          avatarCircle.style.background = SKINS[skinIndex];
+        }
+      } catch (e) {}
+    }
+
+    document.getElementById("salvarBtn").addEventListener("click", () => {
+      const nome = nomeInput.value.trim() || "Convidada";
+      const senha = senhaInput.value;
+      localStorage.setItem("atellierb_profile_v1", JSON.stringify({
+        nome,
+        senha,
+        skinIndex,
+        skinLocked
+      }));
+      playerLabel.textContent = "Jogadora: " + nome;
+      avatarCircle.textContent = nome.charAt(0).toUpperCase();
+      saveStatus.textContent = "Perfil e senha salvos neste aparelho.";
+    });
+
+    document.getElementById("skinBtn").addEventListener("click", () => {
+      if (skinLocked) {
+        saveStatus.textContent = "Tom de pele já definido de forma fixa.";
+        return;
+      }
+      skinIndex = (skinIndex + 1) % SKINS.length;
+      skinLocked = true;
+      avatarCircle.style.background = SKINS[skinIndex];
+      saveStatus.textContent = "Tom de pele gratuito e fixado.";
+    });
+
+    document.getElementById("hairBtn").addEventListener("click", () => {
+      avatarCircle.style.boxShadow = "0 0 0 4px #ff5da2";
+      document.getElementById("salonStatus").textContent = "Provando coque com mecha rosa (modo teste)";
+    });
+
+    document.getElementById("midGameBtn").addEventListener("click", async () => {
+      midActionCount += 1;
+      document.getElementById("salonStatus").textContent = "Etapa " + midActionCount + " concluída no salão";
+      adStatus.textContent = "Banner inferior ativo por 5 segundos...";
+      if (window.AtellierBAds) {
+        await window.AtellierBAds.showBanner5s({ isTesting: false });
+      }
+      setTimeout(() => {
+        adStatus.textContent = "Banner ocultado após 5 segundos.";
+      }, 5100);
+    });
+
+    window.addEventListener("load", () => {
+      lockLandscapeIfPossible();
+      loadSavedProfile();
+    });
+  </script>
+</body>
+</html>
