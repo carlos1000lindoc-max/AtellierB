@@ -1,0 +1,13 @@
+{
+  "appId": "com.umgames.atellierb",
+  "appName": "Atellier B",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  },
+  "plugins": {
+    "AdMob": {
+      "androidAppId": "ca-app-pub-1992950005047080~8077539096"
+    }
+  }
+}
